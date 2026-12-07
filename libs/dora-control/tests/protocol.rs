@@ -664,7 +664,7 @@ async fn unexpected_typed_reply_fails_and_discards_the_connection() {
     peer.await.unwrap();
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn readiness_sampling_waits_for_registration_on_one_connection() {
     // Arrange
     let (listener, address) = listener().await;
@@ -832,7 +832,7 @@ async fn start_requires_a_nonempty_explicit_name_before_any_attempt() {
     }
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn readiness_deadline_expires_when_the_daemon_never_registers() {
     // Arrange
     let (listener, address) = listener().await;
