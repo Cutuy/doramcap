@@ -184,11 +184,28 @@ impl ExperimentOwner {
             }
             None
         };
-        let mut stopped = self
-            .adapter
-            .project(&self.plan)
-            .quiesce(&self.apps.services.keys().cloned().collect::<Vec<_>>())
-            .await?;
+        // Stop the coordinator before its daemon: it destroys the daemon on interrupt, while a
+        // simultaneous interrupt loses the daemon's reply and stalls the coordinator.
+        let project = self.adapter.project(&self.plan);
+        let coordinator = self
+            .apps
+            .coordinator()
+            .ok()
+            .map(|(name, _)| name.to_owned());
+        let rest: Vec<String> = (self.apps.services.keys())
+            .filter(|name| Some(*name) != coordinator.as_ref())
+            .cloned()
+            .collect();
+        let mut stopped = match &coordinator {
+            Some(name) => project.quiesce(std::slice::from_ref(name)).await?,
+            None => project.quiesce(&rest).await?,
+        };
+        if coordinator.is_some() && !rest.is_empty() {
+            let later = project.quiesce(&rest).await?;
+            stopped.stopped &= later.stopped;
+            stopped.diagnostics.extend(later.diagnostics);
+            stopped.exits.extend(later.exits);
+        }
         if !stopped.stopped {
             return Err(invalid(format!(
                 "Dora shutdown incomplete: {:?}",
